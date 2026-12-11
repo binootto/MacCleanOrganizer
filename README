@@ -1,5 +1,7 @@
 # MacClean Organizer
 
+<img src="images/fotinhadainter.png" alt="Logo" width="300" />
+
 Organizador de arquivos desktop em Python com interface inspirada no Terminal do macOS (`customtkinter`). O aplicativo varre a raiz de uma pasta selecionada, categoriza os arquivos por extensão em subpastas organizadas, resolve conflitos de nomes automaticamente e permite desfazer (`undo`) a última organização realizada.
 
 ---
