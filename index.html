@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MacClean Organizer — Terminal macOS UI &amp; Guia Windows</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Consolas', 'monospace'],
+          },
+          colors: {
+            termGreen: '#22c55e',
+            termBg: '#0d1117',
+            termWindow: '#161b22',
+            termTitle: '#21262d',
+            termBorder: '#30363d',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Custom scrollbar for terminal look */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0d1117;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #30363d;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #484f58;
+    }
+    @keyframes blink {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0; }
+    }
+    .cursor-blink {
+      animation: blink 1s infinite;
+    }
+  </style>
+</head>
+<body class="bg-[#0b0f17] text-[#e6edf3] min-h-screen py-6 px-3 sm:px-6 lg:px-8 antialiased selection:bg-[#22c55e]/30 selection:text-[#22c55e]" style="background-image: radial-gradient(circle at top, #162033 0%, #0b0f17 65%);">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2 rounded-xl bg-[#161b22] border border-[#22c55e]/50 px-4 py-2.5 text-xs font-mono text-[#22c55e] shadow-2xl transition-all">
+    <span class="h-2 w-2 rounded-full bg-[#22c55e]"></span>
+    <span id="toast-msg">Copiado!</span>
+  </div>
+
+  <!-- Main Container -->
+  <main id="main-container" class="mx-auto max-w-[980px] transition-all duration-300">
+    <!-- macOS Terminal Window -->
+    <div id="terminal-window" class="rounded-2xl border border-termBorder bg-termWindow shadow-[0_24px_60px_rgba(0,0,0,0.65)] overflow-hidden">
+      
+      <!-- macOS Title Bar -->
+      <header class="bg-termTitle px-4 py-3 border-b border-termBorder flex items-center justify-between gap-3 select-none">
+        <!-- Traffic Lights -->
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="toggleCompactView()" title="Alternar modo compacto (Minimizar/Restaurar)" class="group h-3.5 w-3.5 rounded-full bg-[#ff5f56] hover:brightness-110 flex items-center justify-center transition cursor-pointer">
+            <span class="text-[9px] font-bold text-black/70 opacity-0 group-hover:opacity-100 leading-none">×</span>
+          </button>
+          <button type="button" onclick="toggleCompactView()" title="Minimizar/Expandir conteúdo" class="group h-3.5 w-3.5 rounded-full bg-[#ffbd2e] hover:brightness-110 flex items-center justify-center transition cursor-pointer">
+            <span class="text-[9px] font-bold text-black/70 opacity-0 group-hover:opacity-100 leading-none">−</span>
+          </button>
+          <button type="button" onclick="toggleFullscreen()" title="Alternar largura expandida" class="group h-3.5 w-3.5 rounded-full bg-[#27c93f] hover:brightness-110 flex items-center justify-center transition cursor-pointer">
+            <span class="text-[9px] font-bold text-black/70 opacity-0 group-hover:opacity-100 leading-none">+</span>
+          </button>
+        </div>
+
+        <!-- Window Title -->
+        <div id="window-title" class="font-mono text-xs sm:text-sm text-[#8b949e] truncate text-center flex-1">
+          macclean-organizer — zsh — 980×680
+        </div>
+
+        <!-- Right Status Pill -->
+        <div class="hidden sm:flex items-center gap-1.5 font-mono text-[11px] text-[#22c55e] bg-[#22c55e]/10 border border-[#22c55e]/30 px-2.5 py-0.5 rounded-full">
+          <span class="h-1.5 w-1.5 rounded-full bg-[#22c55e]"></span>
+          <span>UTF-8</span>
+        </div>
+      </header>
+
+      <!-- Navigation Tabs -->
+      <nav role="tablist" aria-label="Abas do Terminal" class="flex bg-[#12161d] border-b border-termBorder overflow-x-auto font-mono text-xs sm:text-sm">
+        <button type="button" role="tab" id="btn-tab-overview" aria-selected="true" onclick="openTab('tab-overview')" class="tab-btn px-4 sm:px-5 py-3 border-r border-termBorder text-termGreen bg-termWindow border-b-2 border-b-termGreen whitespace-nowrap transition cursor-pointer">
+          01_visao_geral_&amp;_demo.sh
+        </button>
+        <button type="button" role="tab" id="btn-tab-install" aria-selected="false" onclick="openTab('tab-install')" class="tab-btn px-4 sm:px-5 py-3 border-r border-termBorder text-[#8b949e] hover:text-[#e6edf3] hover:bg-white/[0.03] border-b-2 border-b-transparent whitespace-nowrap transition cursor-pointer">
+          02_guia_completo_windows.md
+        </button>
+        <button type="button" role="tab" id="btn-tab-build" aria-selected="false" onclick="openTab('tab-build')" class="tab-btn px-4 sm:px-5 py-3 border-r border-termBorder text-[#8b949e] hover:text-[#e6edf3] hover:bg-white/[0.03] border-b-2 border-b-transparent whitespace-nowrap transition cursor-pointer">
+          03_compilar_exe_&amp;_github.txt
+        </button>
+      </nav>
+
+      <!-- Terminal Body -->
+      <div id="terminal-body" class="p-5 sm:p-8 transition-all">
+
+        <!-- ======================================================= -->
+        <!-- TAB 1: 01_visao_geral_&_demo.sh                         -->
+        <!-- ======================================================= -->
+        <section id="tab-overview" role="tabpanel" class="tab-panel space-y-8">
+          <!-- Hero Intro -->
+          <div class="space-y-4">
+            <div class="font-mono text-xs text-[#8b949e] flex items-center gap-2">
+              <span class="text-termGreen font-bold">➜</span>
+              <span class="text-[#58a6ff]">~/MacCleanOrganizer</span>
+              <span>git:(<span class="text-purple-400">main</span>)</span>
+              <span class="text-termGreen">./run_demo.sh</span><span class="inline-block w-2 h-3.5 bg-termGreen cursor-blink"></span>
+            </div>
+
+            <h1 class="text-2xl sm:text-4xl font-bold tracking-tight text-white">
+              MacClean <span class="text-termGreen">Organizer</span>
+            </h1>
+
+            <p class="text-sm sm:text-base text-[#c9d1d9] leading-relaxed">
+              Organizador de arquivos desktop em <strong class="text-white">Python</strong> com interface escura minimalista inspirada no <strong class="text-termGreen">Terminal do macOS</strong> (<code class="font-mono text-xs bg-termBg px-1.5 py-0.5 rounded border border-termBorder text-[#58a6ff]">CustomTkinter</code>). Varre somente a raiz da pasta selecionada, categoriza arquivos por extensão, evita sobrescritas com renomeação automática e permite reverter (<code class="font-mono text-xs bg-termBg px-1.5 py-0.5 rounded border border-termBorder text-purple-300">undo</code>) a última operação com segurança.
+            </p>
+
+            <!-- Terminal Badges -->
+            <div class="flex flex-wrap gap-2 pt-1 font-mono text-xs">
+              <span class="rounded-full bg-[#22c55e]/15 text-[#22c55e] border border-[#22c55e]/35 px-3 py-1">Python 3.12+</span>
+              <span class="rounded-full bg-[#22c55e]/15 text-[#22c55e] border border-[#22c55e]/35 px-3 py-1">CustomTkinter 5.2.2</span>
+              <span class="rounded-full bg-[#22c55e]/15 text-[#22c55e] border border-[#22c55e]/35 px-3 py-1">Windows 10/11 (x64)</span>
+              <span class="rounded-full bg-[#22c55e]/15 text-[#22c55e] border border-[#22c55e]/35 px-3 py-1">PyInstaller --onefile</span>
+              <span class="rounded-full bg-[#22c55e]/15 text-[#22c55e] border border-[#22c55e]/35 px-3 py-1">Undo Seguro</span>
+            </div>
+          </div>
+
+          <!-- Category Mapping Table -->
+          <div class="space-y-3">
+            <h2 class="font-mono text-base sm:text-lg font-semibold text-termGreen flex items-center gap-2">
+              <span>$ categorias_suportadas</span>
+            </h2>
+            <p class="text-xs sm:text-sm text-[#8b949e]">
+              Arquivos soltos na raiz do diretório escolhido são organizados automaticamente nestas 8 subpastas (subpastas já existentes permanecem intactas):
+            </p>
+
+            <div class="overflow-x-auto rounded-xl border border-termBorder bg-termBg">
+              <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                <thead>
+                  <tr class="bg-[#12161d] border-b border-termBorder font-mono text-termGreen">
+                    <th class="py-3 px-4 font-semibold">Pasta Destino</th>
+                    <th class="py-3 px-4 font-semibold">Extensões Mapeadas</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-termBorder/70 text-[#c9d1d9] font-mono text-xs sm:text-sm">
+                  <tr class="hover:bg-white/[0.02]">
+                    <td class="py-2.5 px-4 text-white font-semibold">Documentos</td>
+                    <td class="py-2.5 px-4 text-[#8b949e]">.pdf, .docx, .doc, .txt, .xlsx, .csv, .pptx</td>
+                  </tr>
+                  <tr class="hover:bg-white/[0.02]">
+                    <td class="py-2.5 px-4 text-white font-semibold">Imagens</td>
+                    <td class="py-2.5 px-4 text-[#8b949e]">.png, .jpg, .jpeg, .gif, .webp, .svg, .ico</td>
+                  </tr>
+                  <tr class="hover:bg-white/[0.02]">
+                    <td class="py-2.5 px-4 text-white font-semibold">Vídeos</td>
+                    <td class="py-2.5 px-4 text-[#8b949e]">.mp4, .mkv, .avi, .mov, .wmv</td>
+                  </tr>
+                  <tr class="hover:bg-white/[0.02]">
+                    <td class="py-2.5 px-4 text-white font-semibold">Áudios</td>
+                    <td class="py-2.5 px-4 text-[#8b949e]">.mp3, .wav, .ogg, .flac, .m4a</td>
+                  </tr>
+                  <tr class="hover:bg-white/[0.02]">
+                    <td class="py-2.5 px-4 text-white font-semibold">Executáveis</td>
+                    <td class="py-2.5 px-4 text-[#8b949e]">.exe, .msi, .bat, .cmd</td>
+                  </tr>
+                  <tr class="hover:bg-white/[0.02]">
+                    <td class="py-2.5 px-4 text-white font-semibold">Compactados</td>
+                    <td class="py-2.5 px-4 text-[#8b949e]">.zip, .rar, .7z, .tar, .gz</td>
+                  </tr>
+                  <tr class="hover:bg-white/[0.02]">
+                    <td class="py-2.5 px-4 text-white font-semibold">Código</td>
+                    <td class="py-2.5 px-4 text-[#8b949e]">.py, .js, .ts, .html, .css, .json, .sql</td>
+                  </tr>
+                  <tr class="hover:bg-white/[0.02]">
+                    <td class="py-2.5 px-4 text-white font-semibold">Outros</td>
+                    <td class="py-2.5 px-4 text-[#8b949e]">Demais extensões não listadas acima</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Interactive Live CLI Simulator -->
+          <div class="space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="font-mono text-base sm:text-lg font-semibold text-termGreen">
+                $ simulador_interativo
+              </h2>
+              <span class="font-mono text-[11px] text-[#8b949e]">
+                Clique nos botões ou digite no prompt <code class="text-termGreen">macclean %</code>
+              </span>
+            </div>
+
+            <div class="rounded-xl border border-termBorder bg-termBg p-4 font-mono space-y-3">
+              <!-- Quick Command Buttons -->
+              <div class="flex flex-wrap gap-2">
+                <button type="button" onclick="runSimCmd('select')" class="rounded-lg bg-termWindow hover:bg-[#22c55e]/15 text-termGreen border border-termBorder hover:border-termGreen px-3 py-1.5 text-xs transition cursor-pointer">
+                  $ select
+                </button>
+                <button type="button" onclick="runSimCmd('tree')" class="rounded-lg bg-termWindow hover:bg-[#22c55e]/15 text-termGreen border border-termBorder hover:border-termGreen px-3 py-1.5 text-xs transition cursor-pointer">
+                  $ tree
+                </button>
+                <button type="button" onclick="runSimCmd('run')" class="rounded-lg bg-termWindow hover:bg-[#22c55e]/15 text-termGreen border border-termBorder hover:border-termGreen px-3 py-1.5 text-xs transition cursor-pointer">
+                  $ run
+                </button>
+                <button type="button" onclick="runSimCmd('undo')" class="rounded-lg bg-termWindow hover:bg-[#22c55e]/15 text-termGreen border border-termBorder hover:border-termGreen px-3 py-1.5 text-xs transition cursor-pointer">
+                  $ undo
+                </button>
+                <button type="button" onclick="runSimCmd('clear')" class="rounded-lg bg-termWindow hover:bg-[#22c55e]/15 text-termGreen border border-termBorder hover:border-termGreen px-3 py-1.5 text-xs transition cursor-pointer">
+                  $ clear
+                </button>
+              </div>
+
+              <!-- Terminal Log Output -->
+              <div id="sim-log" class="min-h-[175px] max-h-[260px] overflow-y-auto rounded-lg bg-[#080b10] border border-[#1f242c] p-3 text-xs sm:text-[13px] text-[#c9d1d9] whitespace-pre-wrap leading-relaxed">[ready] MacClean Organizer CLI pronto. Clique em "$ select" ou digite um comando abaixo.</div>
+
+              <!-- Command Prompt Input -->
+              <div class="flex items-center gap-2 pt-1">
+                <span class="text-[#8b949e] text-xs sm:text-sm select-none shrink-0">macclean %</span>
+                <input
+                  id="sim-input"
+                  type="text"
+                  autocomplete="off"
+                  placeholder="Digite: select, tree, run, undo ou clear"
+                  onkeydown="if(event.key==='Enter') submitSimInput()"
+                  class="w-full rounded-lg bg-[#080b10] border border-termBorder focus:border-termGreen focus:outline-none px-3 py-2 text-xs sm:text-sm text-termGreen placeholder-[#484f58]"
+                />
+                <button type="button" onclick="submitSimInput()" class="rounded-lg bg-termWindow hover:bg-[#22c55e]/15 text-termGreen border border-termBorder hover:border-termGreen px-3.5 py-2 text-xs transition cursor-pointer shrink-0">
+                  Enter
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ======================================================= -->
+        <!-- TAB 2: 02_guia_completo_windows.md                      -->
+        <!-- ======================================================= -->
+        <section id="tab-install" role="tabpanel" class="tab-panel hidden space-y-6">
+          <div class="border-b border-termBorder pb-4">
+            <h1 class="text-xl sm:text-3xl font-bold text-white">Guia Completo: Do Zero à Execução no Windows</h1>
+            <p class="text-sm text-[#8b949e] mt-1.5">
+              Roteiro passo a passo para instalar o Python no Windows, evitar redirecionamento da Microsoft Store, configurar o ambiente virtual <code class="font-mono text-xs text-termGreen">.venv-win</code> e rodar sem erros de permissão.
+            </p>
+          </div>
+
+          <!-- Step 1 -->
+          <div class="space-y-2">
+            <h2 class="font-mono text-base font-semibold text-termGreen">1. Instalar o Python via winget</h2>
+            <p class="text-sm text-[#c9d1d9]">
+              Abra o <strong>PowerShell</strong> e instale o Python nativo do Windows (ou baixe em <code class="font-mono text-xs text-[#58a6ff]">python.org</code> marcando <em>Add python.exe to PATH</em>):
+            </p>
+            <div class="code-box rounded-xl bg-termBg border border-termBorder overflow-hidden">
+              <div class="flex items-center justify-between px-3.5 py-2 bg-termWindow border-b border-termBorder font-mono text-xs text-[#8b949e]">
+                <span>PowerShell</span>
+                <button type="button" onclick="copyCode(this)" class="rounded-md bg-termTitle hover:border-termGreen hover:text-termGreen text-[#e6edf3] border border-termBorder px-2.5 py-1 text-xs transition cursor-pointer">Copiar</button>
+              </div>
+              <pre class="p-3.5 overflow-x-auto font-mono text-xs sm:text-sm text-termGreen"><code><span class="text-[#8b949e] select-none">PS&gt; </span>winget install Python.Python.3.12</code></pre>
+            </div>
+          </div>
+
+          <!-- Step 2 -->
+          <div class="space-y-2">
+            <h2 class="font-mono text-base font-semibold text-termGreen">2. Desativar aliases da Microsoft Store (se abrir a loja)</h2>
+            <p class="text-sm text-[#c9d1d9]">
+              Se digitar <code class="font-mono text-xs bg-termBg px-1.5 py-0.5 rounded border border-termBorder">python</code> abrir a Microsoft Store, vá em <strong>Configurações &gt; Aplicativos &gt; Configurações avançadas de aplicativos &gt; Aliases de execução de aplicativos</strong> e desative <code class="font-mono text-xs text-rose-300">python.exe</code> e <code class="font-mono text-xs text-rose-300">python3.exe</code>. Confirme o caminho real com:
+            </p>
+            <div class="code-box rounded-xl bg-termBg border border-termBorder overflow-hidden">
+              <div class="flex items-center justify-between px-3.5 py-2 bg-termWindow border-b border-termBorder font-mono text-xs text-[#8b949e]">
+                <span>PowerShell</span>
+                <button type="button" onclick="copyCode(this)" class="rounded-md bg-termTitle hover:border-termGreen hover:text-termGreen text-[#e6edf3] border border-termBorder px-2.5 py-1 text-xs transition cursor-pointer">Copiar</button>
+              </div>
+              <pre class="p-3.5 overflow-x-auto font-mono text-xs sm:text-sm text-termGreen leading-relaxed"><code><span class="text-[#8b949e] select-none">PS&gt; </span>where.exe python
+<span class="text-[#8b949e] select-none">PS&gt; </span>python --version</code></pre>
+            </div>
+          </div>
+
+          <!-- Step 3 -->
+          <div class="space-y-2">
+            <h2 class="font-mono text-base font-semibold text-termGreen">3. Colocar o projeto em pasta nativa do Windows</h2>
+            <p class="text-sm text-[#c9d1d9]">
+              Evite criar ambientes virtuais dentro de caminhos de rede do WSL (<code class="font-mono text-xs text-rose-300">\\wsl.localhost\...</code>) para não receber erro de <strong>Acesso negado</strong>. Se os arquivos estiverem no WSL, copie para a Área de Trabalho do Windows:
+            </p>
+            <div class="code-box rounded-xl bg-termBg border border-termBorder overflow-hidden">
+              <div class="flex items-center justify-between px-3.5 py-2 bg-termWindow border-b border-termBorder font-mono text-xs text-[#8b949e]">
+                <span>Bash (WSL)</span>
+                <button type="button" onclick="copyCode(this)" class="rounded-md bg-termTitle hover:border-termGreen hover:text-termGreen text-[#e6edf3] border border-termBorder px-2.5 py-1 text-xs transition cursor-pointer">Copiar</button>
+              </div>
+              <pre class="p-3.5 overflow-x-auto font-mono text-xs sm:text-sm text-termGreen"><code><span class="text-[#8b949e] select-none">$ </span>cp -r ~/MacCleanOrganizer /mnt/c/Users/&lt;SeuUsuario&gt;/Desktop/MacCleanOrganizer</code></pre>
+            </div>
+          </div>
+
+          <!-- Step 4 -->
+          <div class="space-y-2">
+            <h2 class="font-mono text-base font-semibold text-termGreen">4. Criar o ambiente virtual (.venv-win) e instalar dependências</h2>
+            <p class="text-sm text-[#c9d1d9]">
+              Abra o PowerShell na pasta do projeto no Windows (<code class="font-mono text-xs bg-termBg px-1.5 py-0.5 rounded border border-termBorder">Alt + D</code> na barra do Explorador, digite <code class="font-mono text-xs text-termGreen">powershell</code> e pressione <code class="font-mono text-xs bg-termBg px-1.5 py-0.5 rounded border border-termBorder">Enter</code>) e execute:
+            </p>
+            <div class="code-box rounded-xl bg-termBg border border-termBorder overflow-hidden">
+              <div class="flex items-center justify-between px-3.5 py-2 bg-termWindow border-b border-termBorder font-mono text-xs text-[#8b949e]">
+                <span>PowerShell</span>
+                <button type="button" onclick="copyCode(this)" class="rounded-md bg-termTitle hover:border-termGreen hover:text-termGreen text-[#e6edf3] border border-termBorder px-2.5 py-1 text-xs transition cursor-pointer">Copiar</button>
+              </div>
+              <pre class="p-3.5 overflow-x-auto font-mono text-xs sm:text-sm text-termGreen leading-relaxed"><code><span class="text-[#8b949e] select-none">PS&gt; </span>python -m venv .venv-win
+<span class="text-[#8b949e] select-none">PS&gt; </span>.\.venv-win\Scripts\python.exe -m pip install customtkinter==5.2.2 pyinstaller</code></pre>
+            </div>
+          </div>
+
+          <!-- Step 5 -->
+          <div class="space-y-2">
+            <h2 class="font-mono text-base font-semibold text-termGreen">5. Executar o aplicativo sem alterar ExecutionPolicy</h2>
+            <p class="text-sm text-[#c9d1d9]">
+              Chamar o <code class="font-mono text-xs bg-termBg px-1.5 py-0.5 rounded border border-termBorder">python.exe</code> de dentro do <code class="font-mono text-xs bg-termBg px-1.5 py-0.5 rounded border border-termBorder">.venv-win</code> evita o bloqueio <code class="font-mono text-xs text-rose-300">PSSecurityException</code> do <code class="font-mono text-xs text-slate-300">Activate.ps1</code>:
+            </p>
+            <div class="code-box rounded-xl bg-termBg border border-termBorder overflow-hidden">
+              <div class="flex items-center justify-between px-3.5 py-2 bg-termWindow border-b border-termBorder font-mono text-xs text-[#8b949e]">
+                <span>PowerShell</span>
+                <button type="button" onclick="copyCode(this)" class="rounded-md bg-termTitle hover:border-termGreen hover:text-termGreen text-[#e6edf3] border border-termBorder px-2.5 py-1 text-xs transition cursor-pointer">Copiar</button>
+              </div>
+              <pre class="p-3.5 overflow-x-auto font-mono text-xs sm:text-sm text-termGreen"><code><span class="text-[#8b949e] select-none">PS&gt; </span>.\.venv-win\Scripts\python.exe -m src.main</code></pre>
+            </div>
+
+            <div class="rounded-xl bg-[#58a6ff]/10 border-l-4 border-[#58a6ff] p-3.5 text-xs sm:text-sm text-[#c9d1d9]">
+              <strong class="text-white">Opcional:</strong> Caso queira liberar scripts locais no PowerShell apenas para o seu usuário:
+              <code class="font-mono text-xs text-termGreen bg-termBg px-1.5 py-0.5 rounded border border-termBorder ml-1">Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser</code>
+            </div>
+          </div>
+        </section>
+
+        <!-- ======================================================= -->
+        <!-- TAB 3: 03_compilar_exe_&_github.txt                     -->
+        <!-- ======================================================= -->
+        <section id="tab-build" role="tabpanel" class="tab-panel hidden space-y-6">
+          <div class="border-b border-termBorder pb-4">
+            <h1 class="text-xl sm:text-3xl font-bold text-white">Compilar MacCleanOrganizer.exe e Publicar</h1>
+            <p class="text-sm text-[#8b949e] mt-1.5">
+              Empacotamento standalone com PyInstaller, geração de hash de integridade SHA-256 e checklist de publicação no GitHub Pages.
+            </p>
+          </div>
+
+          <!-- Build PyInstaller -->
+          <div class="space-y-2">
+            <h2 class="font-mono text-base font-semibold text-termGreen">1. Compilação limpa com PyInstaller</h2>
+            <p class="text-sm text-[#c9d1d9]">
+              Remove builds antigos (<code class="font-mono text-xs bg-termBg px-1.5 py-0.5 rounded border border-termBorder">build</code> e <code class="font-mono text-xs bg-termBg px-1.5 py-0.5 rounded border border-termBorder">dist</code>) e empacota o projeto em um executável único para Windows 64-bit com os recursos do <code class="font-mono text-xs bg-termBg px-1.5 py-0.5 rounded border border-termBorder">customtkinter</code> incluídos:
+            </p>
+            <div class="code-box rounded-xl bg-termBg border border-termBorder overflow-hidden">
+              <div class="flex items-center justify-between px-3.5 py-2 bg-termWindow border-b border-termBorder font-mono text-xs text-[#8b949e]">
+                <span>PowerShell</span>
+                <button type="button" onclick="copyCode(this)" class="rounded-md bg-termTitle hover:border-termGreen hover:text-termGreen text-[#e6edf3] border border-termBorder px-2.5 py-1 text-xs transition cursor-pointer">Copiar</button>
+              </div>
+              <pre class="p-3.5 overflow-x-auto font-mono text-xs sm:text-sm text-termGreen leading-relaxed"><code><span class="text-[#8b949e] select-none">PS&gt; </span>Remove-Item -Recurse -Force build, dist -ErrorAction SilentlyContinue
+<span class="text-[#8b949e] select-none">PS&gt; </span>.\.venv-win\Scripts\python.exe -m PyInstaller --noconsole --onefile --clean --name "MacCleanOrganizer" --icon "assets\app_icon.ico" --collect-all customtkinter src\main.py</code></pre>
+            </div>
+            <p class="text-xs text-[#8b949e]">
+              <em>Nota: Se <code class="font-mono text-slate-300">assets\app_icon.ico</code> não existir na pasta, remova o trecho <code class="font-mono text-slate-300">--icon "assets\app_icon.ico"</code>.</em>
+            </p>
+          </div>
+
+          <!-- Hash SHA-256 -->
+          <div class="space-y-2">
+            <h2 class="font-mono text-base font-semibold text-termGreen">2. Gerar hash SHA-256 para GitHub Releases</h2>
+            <p class="text-sm text-[#c9d1d9]">
+              Gere o código de integridade do <code class="font-mono text-xs bg-termBg px-1.5 py-0.5 rounded border border-termBorder">dist\MacCleanOrganizer.exe</code> para anexar na descrição da Release no GitHub:
+            </p>
+            <div class="code-box rounded-xl bg-termBg border border-termBorder overflow-hidden">
+              <div class="flex items-center justify-between px-3.5 py-2 bg-termWindow border-b border-termBorder font-mono text-xs text-[#8b949e]">
+                <span>PowerShell</span>
+                <button type="button" onclick="copyCode(this)" class="rounded-md bg-termTitle hover:border-termGreen hover:text-termGreen text-[#e6edf3] border border-termBorder px-2.5 py-1 text-xs transition cursor-pointer">Copiar</button>
+              </div>
+              <pre class="p-3.5 overflow-x-auto font-mono text-xs sm:text-sm text-termGreen"><code><span class="text-[#8b949e] select-none">PS&gt; </span>Get-FileHash .\dist\MacCleanOrganizer.exe -Algorithm SHA256</code></pre>
+            </div>
+          </div>
+
+          <!-- .gitignore -->
+          <div class="space-y-2">
+            <h2 class="font-mono text-base font-semibold text-termGreen">3. Conteúdo recomendado para o .gitignore</h2>
+            <div class="code-box rounded-xl bg-termBg border border-termBorder overflow-hidden">
+              <div class="flex items-center justify-between px-3.5 py-2 bg-termWindow border-b border-termBorder font-mono text-xs text-[#8b949e]">
+                <span>.gitignore</span>
+                <button type="button" onclick="copyCode(this)" class="rounded-md bg-termTitle hover:border-termGreen hover:text-termGreen text-[#e6edf3] border border-termBorder px-2.5 py-1 text-xs transition cursor-pointer">Copiar</button>
+              </div>
+              <pre class="p-3.5 overflow-x-auto font-mono text-xs sm:text-sm text-termGreen leading-relaxed"><code>.venv/
+.venv-win/
+build/
+dist/
+__pycache__/
+*.spec
+*.pyc</code></pre>
+            </div>
+          </div>
+
+          <!-- Checklist & SmartScreen -->
+          <div class="space-y-3">
+            <h2 class="font-mono text-base font-semibold text-termGreen">4. Checklist antes de ativar o GitHub Pages</h2>
+            <ul class="list-disc list-inside space-y-1.5 text-sm text-[#c9d1d9]">
+              <li>Salve este arquivo como <strong class="text-white">index.html</strong> na raiz do repositório (junto com o <code class="font-mono text-xs bg-termBg px-1.5 py-0.5 rounded border border-termBorder">README.md</code>).</li>
+              <li>Envie ao GitHub com <code class="font-mono text-xs text-termGreen">git add index.html README.md</code>, <code class="font-mono text-xs text-termGreen">git commit</code> e <code class="font-mono text-xs text-termGreen">git push</code>.</li>
+              <li>No GitHub, acesse <strong>Settings &gt; Pages</strong>, selecione <strong>Deploy from a branch</strong>, escolha <code class="font-mono text-xs text-termGreen">main</code> e <code class="font-mono text-xs text-termGreen">/ (root)</code> e salve.</li>
+              <li>Abra a URL completa do projeto: <code class="font-mono text-xs text-[#58a6ff]">https://&lt;seu-usuario&gt;.github.io/&lt;nome-do-repositorio&gt;/</code>.</li>
+            </ul>
+
+            <div class="rounded-xl bg-amber-500/10 border border-amber-500/30 p-3.5 text-xs sm:text-sm text-amber-100/90">
+              <strong class="font-mono text-amber-400">[AVISO WINDOWS SMARTSCREEN]</strong> Executáveis compilados localmente com PyInstaller sem certificado digital comercial podem exibir alerta do SmartScreen na primeira abertura em outro PC. Clique em <strong>Mais informações</strong> e selecione <strong>Executar assim mesmo</strong>.
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </div>
+  </main>
+
+  <script>
+    let isCompact = false;
+    let isExpanded = false;
+
+    function toggleCompactView() {
+      const body = document.getElementById('terminal-body');
+      isCompact = !isCompact;
+      body.style.display = isCompact ? 'none' : 'block';
+    }
+
+    function toggleFullscreen() {
+      const container = document.getElementById('main-container');
+      const title = document.getElementById('window-title');
+      isExpanded = !isExpanded;
+      if (isExpanded) {
+        container.classList.remove('max-w-[980px]');
+        container.classList.add('max-w-full');
+        title.textContent = 'macclean-organizer — zsh — 100%×auto';
+      } else {
+        container.classList.remove('max-w-full');
+        container.classList.add('max-w-[980px]');
+        title.textContent = 'macclean-organizer — zsh — 980×680';
+      }
+    }
+
+    function openTab(tabId) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        b.setAttribute('aria-selected', 'false');
+        b.classList.remove('text-termGreen', 'bg-termWindow', 'border-b-termGreen');
+        b.classList.add('text-[#8b949e]', 'border-b-transparent');
+      });
+
+      const panel = document.getElementById(tabId);
+      const btn = document.getElementById('btn-' + tabId);
+      if (panel) panel.classList.remove('hidden');
+      if (btn) {
+        btn.setAttribute('aria-selected', 'true');
+        btn.classList.remove('text-[#8b949e]', 'border-b-transparent');
+        btn.classList.add('text-termGreen', 'bg-termWindow', 'border-b-termGreen');
+      }
+
+      if (isCompact) {
+        toggleCompactView();
+      }
+    }
+
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      const toastMsg = document.getElementById('toast-msg');
+      toastMsg.textContent = message;
+      toast.classList.remove('hidden');
+      toast.classList.add('flex');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+        toast.classList.remove('flex');
+      }, 2000);
+    }
+
+    function copyCode(btn) {
+      const pre = btn.closest('.code-box').querySelector('pre');
+      const text = pre.innerText.replace(/^(PS> |\$ )/gm, '').trim();
+
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+
+      try {
+        document.execCommand('copy');
+        const old = btn.textContent;
+        btn.textContent = 'Copiado!';
+        btn.classList.add('text-termGreen', 'border-termGreen');
+        showToast('Comando copiado!');
+        setTimeout(() => {
+          btn.textContent = old;
+          btn.classList.remove('text-termGreen', 'border-termGreen');
+        }, 1600);
+      } catch (e) {
+        showToast('Erro ao copiar');
+      } finally {
+        document.body.removeChild(textarea);
+      }
+    }
+
+    // Live CLI Simulator
+    let selectedDir = null;
+    let organized = false;
+
+    function appendLog(line) {
+      const log = document.getElementById('sim-log');
+      log.textContent += '\n' + line;
+      log.scrollTop = log.scrollHeight;
+    }
+
+    function runSimCmd(cmd) {
+      const clean = cmd.trim().toLowerCase();
+      if (!clean) return;
+
+      if (clean === 'clear') {
+        document.getElementById('sim-log').textContent = '[cleared] Console limpo.';
+        return;
+      }
+      if (clean === 'help') {
+        appendLog('$ help -> Comandos disponíveis: select, tree, run, undo, clear');
+        return;
+      }
+      if (clean === 'select') {
+        selectedDir = 'C:\\Users\\Usuario\\Downloads\\Teste_Organizacao';
+        organized = false;
+        appendLog('$ select -> dir: ' + selectedDir);
+        appendLog('  Encontrados 5 arquivos na raiz: contrato.pdf, contrato (1).pdf, foto_viagem.png, backup.zip, script.py');
+        return;
+      }
+      if (!selectedDir) {
+        appendLog('$ ' + clean + ' -> [aviso] Selecione uma pasta primeiro usando "$ select".');
+        return;
+      }
+      if (clean === 'tree') {
+        if (!organized) {
+          appendLog('$ tree -> ' + selectedDir + '\n  ├── contrato.pdf\n  ├── contrato (1).pdf\n  ├── foto_viagem.png\n  ├── backup.zip\n  └── script.py');
+        } else {
+          appendLog('$ tree -> ' + selectedDir + '\n  ├── Documentos/\n  │   ├── contrato.pdf\n  │   └── contrato (1).pdf\n  ├── Imagens/\n  │   └── foto_viagem.png\n  ├── Compactados/\n  │   └── backup.zip\n  └── Código/\n      └── script.py');
+        }
+        return;
+      }
+      if (clean === 'run') {
+        if (organized) {
+          appendLog('$ run -> Arquivos já estão organizados.');
+          return;
+        }
+        organized = true;
+        appendLog('$ run -> Organizando arquivos...');
+        appendLog('  [OK] contrato.pdf -> Documentos\\contrato.pdf');
+        appendLog('  [OK] contrato (1).pdf -> Documentos\\contrato (1).pdf (duplicado preservado)');
+        appendLog('  [OK] foto_viagem.png -> Imagens\\foto_viagem.png');
+        appendLog('  [OK] backup.zip -> Compactados\\backup.zip');
+        appendLog('  [OK] script.py -> Código\\script.py');
+        appendLog('  [DONE] 5 arquivos organizados com sucesso.');
+        return;
+      }
+      if (clean === 'undo') {
+        if (!organized) {
+          appendLog('$ undo -> Nenhuma operação pendente para desfazer.');
+          return;
+        }
+        organized = false;
+        appendLog('$ undo -> Revertendo última operação...');
+        appendLog('  [RESTAURADO] 5 arquivos devolvidos à raiz e subpastas vazias removidas.');
+        return;
+      }
+      appendLog('$ ' + clean + ' -> Comando desconhecido. Use: select, tree, run, undo, clear.');
+    }
+
+    function submitSimInput() {
+      const input = document.getElementById('sim-input');
+      if (!input.value.trim()) return;
+      runSimCmd(input.value);
+      input.value = '';
+    }
+  </script>
+</body>
+</html>
